@@ -339,7 +339,7 @@
   <div class="form-card">
     <h2 id="rTitle">سجّل مطعمك</h2>
     <form onsubmit="submitRestaurant(event)">
-      <div class="field"><label>اسم المطعم *</label><input type="text" id="rName" required placeholder="مثال: ساندوتشات حسام" /></div>
+      <div class="field"><label>اسم المطعم *</label><input type="text" id="rName" required placeholder="مثال: اسم مطعمك" /></div>
       <div class="field"><label>المدينة *</label><input type="text" id="rCity" required placeholder="مثال: المدينة المنورة" /></div>
       <div class="field"><label>رابط الموقع على قوقل ماب *</label><input type="url" id="rMaps" required placeholder="https://maps.google.com/..." /></div>
       <div class="field"><label>رقم جوال الكاشير / الإدارة *</label><input type="tel" id="rPhone" required placeholder="05XXXXXXXX" /></div>
@@ -1367,7 +1367,7 @@
     if (!r) { restaurant = null; mainMenu = []; branches = []; branchesReady = false; menu = mainMenu; activeCat = null; return; }
     restaurant = { id: r.id, name: r.name, city: r.city, maps: r.maps_url, phone: r.phone, category: r.category,
       hours: r.hours || '', open: r.open_time || '', close: r.close_time || '', status: r.status,
-      approved: r.approved === true, subUntil: r.subscription_until || null, slug: r.slug || '',
+      approved: r.approved === true, subUntil: r.subscription_until || null, slug: r.slug || '', logo: r.logo || '',
       accepting: r.accepting_orders !== false, schedule: r.working_hours || null,
       delivery: r.delivery_enabled === true, deliveryPaused: r.delivery_paused === true, drivers: Array.isArray(r.drivers) ? r.drivers : [] };
     branchesReady = 'branches' in r;
@@ -1597,6 +1597,22 @@
       schedule: simple ? null : { days: sorted } };
   }
 
+  // يصغّر صورة الشعار (أطول ضلع 256) ويحولها لنص يُحفظ في قاعدة البيانات
+  function readLogo(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 256 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/png'));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
+  }
+
   async function submitRestaurant(e) {
     e.preventDefault();
     if (!currentUser) { startRegister(); return; }
@@ -1612,6 +1628,13 @@
       const probe = await sb.from('restaurants').select('working_hours').limit(1);
       if (!probe.error) row.working_hours = h.schedule;
       else if (h.schedule) { toast('شغّل ملف hours.sql في Supabase أولاً عشان تحفظ أكثر من فترة'); return; }
+      const file = $('rLogo').files[0];      // بدون اختيار صورة يبقى الشعار السابق
+      if (file) {
+        const col = await sb.from('restaurants').select('logo').limit(1);
+        if (col.error) { toast('شغّل ملف logo.sql في Supabase أولاً عشان يحفظ الشعار'); return; }
+        try { row.logo = await readLogo(file); }
+        catch (err) { toast('تعذّرت قراءة الصورة، جرّب صورة PNG أو JPG'); return; }
+      }
       if (restaurant && restaurant.id) {
         // الحساب له مطعم واحد: التعديل يحدّث البيانات ويبقي المنيو كما هو
         const { data, error } = await sb.from('restaurants').update(row).eq('id', restaurant.id).select().maybeSingle();
