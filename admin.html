@@ -76,6 +76,11 @@
       <tbody id="growth"></tbody>
     </table></div>
     <p class="note">الشهر الحالي لم يكتمل. سجل الاشتراكات وزيارات المنيو يبدأ من تاريخ تفعيله.</p>
+    <h2>النمو السنوي</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>السنة</th><th>حسابات جديدة</th><th>مطاعم جديدة</th><th>اشتراكات جديدة</th><th>لم يتم التجديد خلال شهر كامل</th><th>مطاعم نشطة</th><th>الطلبات</th><th>المبيعات</th><th>نمو المبيعات</th><th>زيارات المنيو</th></tr></thead>
+      <tbody id="yearly"></tbody>
+    </table></div>
     <h2>أداء كل مطعم</h2>
     <div class="scroll"><table id="table">
       <thead><tr><th>المطعم</th><th>المدينة</th><th class="contact">الإيميل</th><th class="contact">الجوال</th><th>الاشتراك</th><th>زيارات المنيو</th><th>الطلبات</th><th>مبيعات الشهر</th><th>إجمالي المبيعات</th><th>آخر طلب</th></tr></thead>
@@ -119,6 +124,22 @@
       const pct = i && prev && Number(prev.sales) ? Math.round((g.sales - prev.sales) / prev.sales * 100) : null;
       const cells = [g.accounts, g.restaurants, g.subscribed, g.ended, g.active, g.orders, g.sales].map(v => `<td>${num(v)}</td>`).join('');
       return `<tr><td>${g.month}</td>${cells}<td dir="ltr">${pct === null ? '—' : (pct > 0 ? '+' : '') + pct + '%'}</td><td>${num(g.views)}</td></tr>`;
+    }).join('');
+  }
+  function renderYearly(list) {   // يجمع الأشهر حسب السنة، والأحدث أولاً
+    const sum = ['accounts', 'restaurants', 'subscribed', 'ended', 'orders', 'sales', 'views'];
+    const years = [];
+    list.forEach(g => {
+      const year = (String(g.month).match(/\d{4}/) || ['—'])[0];
+      let y = years.find(x => x.year === year);
+      if (!y) years.push(y = { year, active: g.active });   // النشطة: قيمة آخر شهر في السنة
+      sum.forEach(k => y[k] = (y[k] || 0) + Number(g[k] || 0));
+    });
+    $('yearly').innerHTML = years.map((y, i) => {
+      const prev = years[i + 1];
+      const pct = prev && prev.sales ? Math.round((y.sales - prev.sales) / prev.sales * 100) : null;
+      const cells = [y.accounts, y.restaurants, y.subscribed, y.ended, y.active, y.orders, y.sales].map(v => `<td>${num(v)}</td>`).join('');
+      return `<tr><td>${y.year}</td>${cells}<td dir="ltr">${pct === null ? '—' : (pct > 0 ? '+' : '') + pct + '%'}</td><td>${num(y.views)}</td></tr>`;
     }).join('');
   }
   // ----- تفعيل الاشتراك بعدد الأيام -----
@@ -167,7 +188,7 @@
     loadSubs();
     const g = await sb.rpc('admin_growth');
     if (g.error) $('growth').innerHTML = '<tr><td colspan="10">تعذّر تحميل النمو الشهري. تأكد من تشغيل growth.sql</td></tr>';
-    else renderGrowth(g.data);
+    else { renderGrowth(g.data); renderYearly(g.data); }
   }
   $('enter').onclick = async () => {
     const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
