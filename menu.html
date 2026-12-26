@@ -673,11 +673,13 @@
       const item = menuData.flatMap(c => c.items).find(i => i.name === s.name);
       const left = Number(s.free) - freePicked.filter(n => n === s.name).length;
       const squares = Array.from({ length: s.need }, (_, i) => `<span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] font-extrabold ${i < s.filled ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-300 text-transparent'}">✓</span>`).join('');
-      return `<div class="col-span-2 bg-white rounded-2xl border border-gray-200 p-3 text-center">
-        <p class="font-bold text-sm">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}${item ? ` <span class="text-orange-600">${fmt(Number(item.price))} ر.س</span>` : ''}</p>
+      return `<div class="min-w-0 bg-white rounded-2xl border border-gray-200 shadow-sm p-2.5 text-center flex flex-col">
+        <div class="relative w-full h-24 rounded-xl bg-orange-50 flex items-center justify-center text-4xl mb-2">${item && item.img ? `<img src="${item.img}" alt="" class="absolute inset-0 w-full h-full object-cover rounded-xl">` : escapeHtml(s.emoji)}</div>
+        <p class="font-bold text-sm leading-snug">${escapeHtml(s.name)}</p>
+        ${item ? `<p class="font-extrabold text-orange-600 text-sm">${fmt(Number(item.price))} ر.س</p>` : ''}
         <div class="flex flex-wrap justify-center gap-1 mt-2" role="img" aria-label="${Number(s.filled)} من ${Number(s.need)}">${squares}</div>
         <p class="text-xs text-gray-500 mt-1">${Number(s.free) > 0 ? `🎉 لك ${Number(s.free)} مجاني` : `باقي ${s.need - s.filled} وتاخذ اللي بعدها مجاناً`}</p>
-        ${left > 0 && item && item.available ? `<button type="button" class="w-full mt-2 text-white font-bold text-xs py-2 rounded-xl bg-orange-500" onclick="pickFree(${idx})">خذ المجاني</button>` : ''}
+        ${left > 0 && item && item.available ? `<button type="button" class="w-full mt-auto text-white font-bold text-xs py-2 rounded-xl bg-orange-500" onclick="pickFree(${idx})">خذ المجاني</button>` : ''}
       </div>`;
     }
     function pickFree(idx) {

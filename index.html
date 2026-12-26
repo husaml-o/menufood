@@ -271,6 +271,8 @@
   .tile .th { font-size:9px; font-weight:800; color:#92400e; background:#fef3c7; border-radius:6px; margin:3px 2px 0; padding:1px 2px; }
   .br-hint { margin:8px 0 0; font-size:11px; color:var(--muted); line-height:1.6; }
   .mini.ghost { background:#fff; color:var(--primary-dark); border:1px solid var(--o200); }
+  .qr-box { text-align:center; margin:0 0 12px; }
+  .qr-box .qr-img { width:200px; max-width:100%; display:block; margin:0 auto 6px; }
   .link-item + .link-item { border-top:1px solid var(--border); margin-top:14px; padding-top:14px; }
   .li-name { font-weight:800; font-size:14px; margin-bottom:4px; }
   @media (pointer:coarse) { input:not(.em-in), select, textarea { font-size:16px !important; } }
@@ -643,6 +645,7 @@
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1732,6 +1735,21 @@
     }
     return menuBase() + '#m=' + toB64Url(JSON.stringify(menuPayload(b)));
   }
+  // باركود QR لكل رابط منيو، مع زر تحميل للطباعة
+  function drawQRs() {
+    document.querySelectorAll('#linkList .qr-box').forEach((box, n) => {
+      if (!window.QRCode) { box.textContent = 'تعذّر تحميل الباركود، تأكد من الاتصال وحدّث الصفحة'; return; }
+      try {
+        const tmp = document.createElement('div');
+        new QRCode(tmp, { text: box.dataset.link, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+        const c = document.createElement('canvas'); c.width = c.height = 680;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 680, 680);
+        g.drawImage(tmp.querySelector('canvas'), 40, 40);
+        const url = c.toDataURL('image/png');
+        box.innerHTML = `<img class="qr-img" src="${url}" alt="باركود المنيو"><a class="btn-secondary" download="menu-qr-${n + 1}.png" href="${url}">⬇️ تحميل الباركود</a>`;
+      } catch (e) { box.textContent = 'الرابط طويل ولا يمكن تحويله لباركود'; }
+    });
+  }
   function showLinkPage(justRegistered) {
     if (!restaurant) { toast('سجّل مطعمك أولاً'); startRegister(); return; }
     if (!hasAccess()) { showPending(false); return; }
@@ -1750,12 +1768,14 @@
       return `<div class="link-item">
         ${bs.length > 1 ? `<div class="li-name">📍 ${esc(b.name)}</div>` : ''}
         <div class="link-box">${esc(shown)}</div>
+        <div class="qr-box" data-link="${esc(link)}"></div>
         <button class="btn-primary" onclick="copyMenuLink('${b.id}')">📋 نسخ الرابط</button>
         <a class="btn-secondary" target="_blank" rel="noopener" href="${esc(wa)}">📲 مشاركة الرابط عبر واتساب</a>
         <a class="btn-secondary" target="_blank" rel="noopener" href="${esc(link)}">👁 فتح المنيو كما يراه الزبون</a>
       </div>`;
     }).join('');
     $('linkWarn').style.display = /^(https?|file):/.test(branchLink(bs[0])) ? 'none' : 'block';
+    drawQRs();
     go('linkPage');
   }
   function copyMenuLink(id) {
