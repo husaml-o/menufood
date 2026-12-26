@@ -1548,13 +1548,14 @@
   const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5];
   let hrs = null;
+  const ALL_DAY = 'مفتوح 24 ساعة';
   const copyPer = p => p.map(x => [x[0], x[1]]);
   function loadHoursUI(r) {
     const s = r && r.schedule && Array.isArray(r.schedule.days) ? r.schedule.days : null;
     const single = r && (r.open || r.close) ? [[r.open, r.close]] : [['', '']];
     const days = Array.from({ length: 7 }, (_, i) => s ? copyPer(s[i] || []) : copyPer(single));
     const same = days.every(d => JSON.stringify(d) === JSON.stringify(days[0]));
-    hrs = { same, common: same ? copyPer(days[0]) : [['', '']], days: days.map(p => ({ closed: !!s && !p.length, p: p.length ? p : [['', '']] })) };
+    hrs = { allDay: !!r && r.hours === ALL_DAY, same, common: same ? copyPer(days[0]) : [['', '']], days: days.map(p => ({ closed: !!s && !p.length, p: p.length ? p : [['', '']] })) };
     renderHours();
   }
   function periodsHtml(list, key) {
@@ -1565,7 +1566,9 @@
       </div>`).join('') + `<button type="button" class="mini ghost" onclick="addPeriod('${key}')">＋ إضافة فترة</button>`;
   }
   function renderHours() {
-    $('hoursBox').innerHTML = `<label class="hr-same"><input type="checkbox" ${hrs.same ? 'checked' : ''} onchange="setSame(this.checked)"> نفس الأوقات كل الأيام</label>` +
+    const allDayBox = `<label class="hr-same"><input type="checkbox" ${hrs.allDay ? 'checked' : ''} onchange="setAllDay(this.checked)"> ${ALL_DAY}</label>`;
+    if (hrs.allDay) { $('hoursBox').innerHTML = allDayBox; return; }
+    $('hoursBox').innerHTML = allDayBox + `<label class="hr-same"><input type="checkbox" ${hrs.same ? 'checked' : ''} onchange="setSame(this.checked)"> نفس الأوقات كل الأيام</label>` +
       (hrs.same ? periodsHtml(hrs.common, 'c') : DAY_ORDER.map(d => `<div class="day-box"><div class="day-head"><span>${DAY_NAMES[d]}</span>
           <label><input type="checkbox" ${hrs.days[d].closed ? 'checked' : ''} onchange="setClosed(${d},this.checked)"> مغلق</label></div>
           ${hrs.days[d].closed ? '' : periodsHtml(hrs.days[d].p, d)}</div>`).join(''));
@@ -1575,12 +1578,15 @@
   function addPeriod(key) { periodList(key).push(['', '']); renderHours(); }
   function delPeriod(key, i) { periodList(key).splice(i, 1); renderHours(); }
   function setClosed(d, v) { hrs.days[d].closed = v; renderHours(); }
+  function setAllDay(v) { hrs.allDay = v; renderHours(); }
   function setSame(v) {
     if (v) { const d = DAY_ORDER.map(i => hrs.days[i]).find(x => !x.closed); if (d) hrs.common = copyPer(d.p); }
     else hrs.days = DAY_NAMES.map(() => ({ closed: false, p: copyPer(hrs.common) }));
     hrs.same = v; renderHours();
   }
   function readHours() {
+    // بدون أوقات محددة = المطعم مفتوح دائماً
+    if (hrs.allDay) return { open: '', close: '', hours: ALL_DAY, schedule: null };
     const filled = list => list.filter(p => p[0] || p[1]);
     const days = DAY_NAMES.map((_, i) => hrs.same ? filled(hrs.common) : hrs.days[i].closed ? [] : filled(hrs.days[i].p));
     if (days.some(d => d.some(p => !p[0] || !p[1]))) return { error: 'كمّل وقت الفتح والإغلاق لكل فترة' };
@@ -2061,7 +2067,7 @@
     pb.classList.toggle('paused', !on);
     el.innerHTML = `<div class="accept-bar ${on ? 'on' : 'off'}">
       <div>${on ? '🟢 نستقبل الطلبات الآن' : '🔴 الطلبات متوقفة مؤقتاً'}
-        <small>${restaurant.hours ? 'ساعات العمل: ' + esc(restaurant.hours) + ' • الزبون ما يطلب خارجها' : 'ما حددت ساعات عمل (عدّلها من بيانات المطعم)'}</small></div>
+        <small>${restaurant.hours === ALL_DAY ? ALL_DAY : restaurant.hours ? 'ساعات العمل: ' + esc(restaurant.hours) + ' • الزبون ما يطلب خارجها' : 'ما حددت ساعات عمل (عدّلها من بيانات المطعم)'}</small></div>
       <button type="button" class="mini" onclick="toggleAccepting()">${on ? 'إيقاف الطلبات' : 'تشغيل الطلبات'}</button>
     </div>`;
   }
